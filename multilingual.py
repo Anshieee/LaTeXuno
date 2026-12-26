@@ -93,11 +93,7 @@ def sample_probe(sources, engine, font=""):
             header += "\\usepackage{fontspec}\n\\setmainfont{" + font + "}\n"
         source = header + "\\tracinglostchars=2\n\\begin{document}\n" + "\n\n".join(found.values()) + "\n\\end{document}\n"
         (work / "sample.tex").write_text(source, encoding="utf-8")
-        command = [path]
-        if "miktex" in version.lower():
-            command.append("--disable-installer")
-        command += ["-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error",
-                    "-file-line-error", "sample.tex"]
+        command = doctor.sample_command(path, version)
         env = dict(os.environ, openin_any="p", openout_any="p")
         try:
             code, output, reason = builds.execute(command, work, env, timeout=20)
