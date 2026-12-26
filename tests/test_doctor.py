@@ -1,5 +1,8 @@
 # Copyright 2026 Abdur Rahman Ohi
 # SPDX-License-Identifier: Apache-2.0
+import os
+import shutil
+import tempfile
 import unittest
 from unittest.mock import patch
 import doctor
@@ -43,3 +46,69 @@ class DoctorTests(unittest.TestCase):
     def test_invalid_compiler(self):
         with self.assertRaises(ValueError):
             doctor.environment("invalid")
+
+
+class TestPdfTests(unittest.TestCase):
+    def test_rejects_unknown_engine_before_lookup(self):
+        with patch("doctor.shutil.which") as which, self.assertRaises(ValueError):
+            doctor.smoke_build("custom")
+        which.assert_not_called()
+
+    def test_fresh_build_after_missing_compiler(self):
+        folders = []
+
+        def compile_sample(command, cwd, env, timeout):
+            folders.append(cwd)
+            self.assertEqual(list(cwd.iterdir()), [cwd / "sample.tex"])
+            self.assertEqual((cwd / "sample.tex").read_text(encoding="ascii"),
+                             "\\documentclass{article}\n\\begin{document}\nHello, LaTeXuno!\n\\end{document}\n")
+            self.assertEqual(command[0], "/tools/pdflatex")
+            self.assertIn("-no-shell-escape", command)
+            self.assertEqual(timeout, 20)
+            (cwd / "sample.pdf").write_bytes(b"%PDF-1.5\n")
+            return 0, b"", "finished"
+
+        with patch("doctor.shutil.which", side_effect=["/tools/pdflatex", None, "/tools/pdflatex"]), patch(
+                "doctor.probe", return_value=(True, "TeX Live")), patch(
+                "doctor.builds.execute", side_effect=compile_sample):
+            results = [doctor.smoke_build("pdflatex") for _ in range(3)]
+        self.assertEqual([r["status"] for r in results], ["pass", "error", "pass"])
+        self.assertIn("PATH", results[1]["detail"])
+        self.assertEqual(len(set(folders)), 2)
+        self.assertFalse(any(p.exists() for p in folders))
+
+    def test_miktex_disables_installer_and_shell_escape(self):
+        command = doctor.sample_command("xelatex", "MiKTeX-XeTeX")
+        self.assertIn("--disable-installer", command)
+        self.assertIn("--disable-write18", command)
+
+    def test_broken_version_check_never_builds(self):
+        with patch("doctor.shutil.which", return_value="pdflatex"), patch(
+                "doctor.probe", return_value=(False, "broken")), patch("doctor.builds.execute") as run:
+            self.assertEqual(doctor.smoke_build("pdflatex")["status"], "error")
+            run.assert_not_called()
+
+    def test_timeout_missing_class_and_missing_output(self):
+        with patch("doctor.shutil.which", return_value="pdflatex"), patch(
+                "doctor.probe", return_value=(True, "TeX Live")), patch("doctor.builds.execute") as run:
+            for response, message in [
+                ((-1, b"", "timeout"), "timed out"),
+                ((1, b"File 'article.cls' not found", "finished"), "class is missing"),
+                ((0, b"Output written", "finished"), "without a PDF"),
+            ]:
+                with self.subTest(message=message):
+                    run.return_value = response
+                    result = doctor.smoke_build("pdflatex")
+                    self.assertEqual(result["status"], "error")
+                    self.assertIn(message, result["detail"])
+
+    @unittest.skipUnless(shutil.which("pdflatex"), "pdflatex unavailable")
+    def test_real_pdf_recovers_when_path_is_restored(self):
+        def check(expected):
+            result = doctor.smoke_build("pdflatex")
+            self.assertEqual(result["status"], expected, result["detail"])
+
+        check("pass")
+        with tempfile.TemporaryDirectory() as empty, patch.dict(os.environ, PATH=empty):
+            check("error")
+        check("pass")

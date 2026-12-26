@@ -71,12 +71,38 @@ $("closeHistory").onclick=()=>$("historyDialog").close();
 $("cancelBuild").onclick=async()=>{try{const d=await api("/api/cancel",{});status(d.ok?"Cancelling…":"No active build");}catch(e){status(e.message);}};
 function showDiagnostics(items){const box=$("diagnostics");box.replaceChildren();for(const item of items){const b=document.createElement("button");b.textContent=item.file+":"+item.line+" — "+item.message;b.onclick=()=>run(async()=>{await open(item.file);const lines=editor.value.split("\n");const start=lines.slice(0,item.line-1).join("\n").length+(item.line>1?1:0);editor.focus();editor.setSelectionRange(start,start+(lines[item.line-1]||"").length);});box.append(b);}}
 function refreshCompilers(d){const select=$("compiler"),previous=select.value;for(const o of select.options){o.disabled=!d.engines[o.value];o.textContent=o.value+(o.disabled?" (not installed)":"");}const first=[...select.options].find(o=>!o.disabled);if(d.engines[previous])select.value=previous;else if(first)select.value=first.value;if(!d.latexmk||!first)status("Install latexmk and a TeX engine");}
-async function checkDoctor(){const report=$("doctorReport");report.textContent="Checking TeX…";$("doctorRetry").disabled=true;try{await save();const d=await api("/api/doctor",null,{compiler:$("compiler").value||"pdflatex",entry:$("entry").value});refreshCompilers(d.compilers);report.textContent=d.checks.map(c=>c.status.toUpperCase()+" — "+c.name+"\n"+c.detail).join("\n\n");}catch(e){report.textContent=e.message;}finally{$("doctorRetry").disabled=false;}}
+async function checkDoctor(){
+ const report=$("doctorReport");
+ report.textContent="Checking TeX…";
+ $("testPdfResult").textContent="";
+ $("doctorRetry").disabled=$("testPdf").disabled=true;
+ try{
+  await save();
+  const d=await api("/api/doctor",null,{compiler:$("compiler").value||"pdflatex",entry:$("entry").value});
+  refreshCompilers(d.compilers);
+  report.textContent=d.checks.map(c=>c.status.toUpperCase()+" — "+c.name+"\n"+c.detail).join("\n\n");
+ }catch(e){report.textContent=e.message;}
+ finally{$("doctorRetry").disabled=$("testPdf").disabled=false;}
+}
+$("testPdf").onclick=()=>run(async()=>{
+ const result=$("testPdfResult"), compiler=$("compiler").value||"pdflatex";
+ $("testPdf").disabled=$("doctorRetry").disabled=true;
+ result.textContent="Building a test PDF with "+compiler+"…";
+ try{
+  const d=await api("/api/test-pdf",{compiler});
+  result.textContent=d.status.toUpperCase()+" — "+d.name+": "+d.detail;
+ }catch(e){result.textContent="Test PDF failed: "+e.message;}
+ finally{$("testPdf").disabled=$("doctorRetry").disabled=false;}
+});
 $("doctor").onclick=()=>run(async()=>{$("doctorDialog").showModal();await checkDoctor();});
 $("doctorRetry").onclick=()=>run(checkDoctor);
 $("glyphProbe").onclick=()=>run(async()=>{const report=$("doctorReport");if(!project){report.textContent="Select a project first.";return;}await save();$("glyphProbe").disabled=true;report.textContent+="\n\nTesting sample glyphs…";try{const d=await api("/api/glyph-probe",{compiler:$("compiler").value||"pdflatex",font:$("glyphFont").value.trim()});report.textContent+="\n"+d.status.toUpperCase()+" — "+d.name+"\n"+d.detail;}catch(e){report.textContent+="\n"+e.message;}finally{$("glyphProbe").disabled=false;}});
 $("doctorClose").onclick=()=>$("doctorDialog").close();
-$("doctorCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("doctorReport").textContent);status("Diagnostic report copied");}catch(e){status("Select and copy the report manually");}};
+$("doctorCopy").onclick=async()=>{
+ const parts=[$("doctorReport").textContent,$("testPdfResult").textContent];
+ try{await navigator.clipboard.writeText(parts.filter(Boolean).join("\n\n"));status("Diagnostic report copied");}
+ catch(e){status("Select and copy the report manually");}
+};
 async function init(){await projects();refreshCompilers(await api("/api/compilers"));}
 const handle=$("resize"), layout=document.querySelector("main");
 function resize(p){const n=Math.max(25,Math.min(75,p));layout.style.setProperty("--editor-fraction",n+"%");layout.style.setProperty("--editor-track",n+"fr");layout.style.setProperty("--preview-track",(100-n)+"fr");}

@@ -68,7 +68,11 @@ The compiler selector detects installed pdfLaTeX, XeLaTeX and LuaLaTeX and uses 
 
 ## LaTeXuno Doctor
 
-Choose **Check TeX setup** for an optional, local report. It runs version checks for the selected engine and latexmk, checks standard class and format lookup with kpsewhich when available, and offers platform-specific setup guidance. It also checks literal project references, root hints, documentclass candidates, fontspec compatibility and bibliography tool availability. Retry refreshes detections within the running server's environment; OS-level PATH changes may still require relaunching. Copy the report if you want to share it. No report is uploaded automatically.
+To check whether the selected compiler can actually make a PDF, open **Check TeX setup** and choose **Build test PDF**. This optional test works without a project. It runs the engine directly on a fixed, one-page article in a fresh temporary directory and discards the result. It disables shell escape and MiKTeX package installation and limits compilation to 20 seconds. A pass leaves latexmk, project files and project-specific packages untested.
+
+After a repair, choose **Build test PDF** again to replace the previous result. **Retry** refreshes the lightweight checks only. If you changed the system PATH after starting LaTeXuno, restart the server from a terminal that sees the new PATH.
+
+Choose **Check TeX setup** for an optional, local report. It runs version checks for the selected engine and latexmk, checks standard class and format lookup with kpsewhich when available, and offers platform-specific setup guidance. It also checks literal project references, root hints, documentclass candidates, fontspec compatibility and bibliography tool availability. Copy the report if you want to share it. No report is uploaded automatically.
 
 Doctor never builds the user's project or enables shell escape. Its optional **Test sample glyphs** button creates a separate temporary document using bounded text samples from scanned Bangla, Arabic and Devanagari sources. Choose an engine and optionally a system font family (XeLaTeX/LuaLaTeX). The probe reports missing characters without exporting text or changing project files; it does not load the project's preamble, verify complex shaping or bidirectional layout, or certify every glyph. It disables MiKTeX's installer for the sample when detected. Review actual PDFs for font problems, including after otherwise successful builds.
 

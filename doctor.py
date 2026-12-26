@@ -1,12 +1,15 @@
 # Copyright 2026 Abdur Rahman Ohi
 # SPDX-License-Identifier: Apache-2.0
-"""Opt-in, read-only TeX diagnostics. No package installation or project execution."""
+"""Opt-in TeX diagnostics. No package installation or project execution."""
+import os
 import platform
 import re
 import shutil
 import subprocess
 import tempfile
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+
+import builds
 
 ENGINES = ("pdflatex", "xelatex", "lualatex")
 
@@ -23,6 +26,47 @@ def probe(path, args, cwd):
         return result.returncode == 0, result.stdout.decode(errors="replace").strip()
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, type(exc).__name__
+
+
+def sample_command(path, version):
+    """Keep both Doctor probes noninteractive and disable shell escape."""
+    flags = (["--disable-installer", "--disable-write18"] if "miktex" in version.lower()
+             else ["-no-shell-escape"])
+    return [path, *flags, "-interaction=nonstopmode", "-halt-on-error",
+            "-file-line-error", "sample.tex"]
+
+
+def smoke_build(engine):
+    """Build only a fixed article, without taking a project or source as input."""
+    if engine not in ENGINES:
+        raise ValueError("Unsupported compiler")
+    name = "Test PDF (" + engine + ")"
+    path = shutil.which(engine)
+    if not path:
+        return row(name, "error", "Compiler not found. Check PATH and restart LaTeXuno if it changed.")
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        ok, version = probe(path, ["--version"], work)
+        if not ok:
+            return row(name, "error", "Compiler found but its version check failed. Check your TeX setup.")
+        source = "\\documentclass{article}\n\\begin{document}\nHello, LaTeXuno!\n\\end{document}\n"
+        (work / "sample.tex").write_text(source, encoding="ascii")
+        env = dict(os.environ, openin_any="p", openout_any="p")
+        try:
+            code, output, reason = builds.execute(sample_command(path, version), work, env, timeout=20)
+        except OSError:
+            return row(name, "error", "Could not start the compiler. Check its location and permissions.")
+        if reason == "timeout":
+            return row(name, "error", "Test build timed out after 20 seconds. Check your TeX setup and try again.")
+        if reason != "finished" or code != 0:
+            hints = build_hints(output.decode(errors="replace"))
+            return row(name, "error", hints[0] if hints else "Test build failed. Check article.cls and the engine format.")
+        pdf = work / "sample.pdf"
+        if pdf.is_file():
+            with pdf.open("rb") as stream:
+                if stream.read(5) == b"%PDF-":
+                    return row(name, "pass", "The compiler built a minimal article. Project files and latexmk were not tested.")
+        return row(name, "error", "Compiler finished without a PDF. Check the engine's PDF output settings.")
 
 
 def environment(engine):

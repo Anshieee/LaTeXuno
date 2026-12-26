@@ -235,6 +235,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 30_000_000:
                 raise ValueError("Request too large or empty")
             b = json.loads(self.rfile.read(size))
+            if self.path == "/api/test-pdf":
+                return self.send(doctor.smoke_build(b.get("compiler", "pdflatex")))
             if self.path == "/api/glyph-probe":
                 with LOCK:
                     _, sources = diagnostic_sources(project(b["project"]))
