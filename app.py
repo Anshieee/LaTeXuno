@@ -145,7 +145,14 @@ def compile_project(p, entry="main.tex", compiler="pdflatex", cancel_event=None)
         code, output, reason = builds.execute([engine, "-norc", mode, option+"="+compiler+" -no-shell-escape %O %S", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-jobname=latexuno-output", "./"+entry], work, env, cancel_event)
         full_log = output.decode(errors="replace")
         log = full_log[-24000:]
-        glyph = multilingual.glyph_hint(full_log)
+        sources = {}
+        for name in files(p):
+            if Path(name).suffix.lower() in {".tex", ".bib", ".md", ".txt"}:
+                try:
+                    sources[name] = safe(p, name).read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    pass
+        glyph = multilingual.glyph_hint(full_log, found=multilingual.samples(sources), engine=compiler)
         result = {"ok":False,"log":log,"diagnostics":builds.diagnostics(log),"hints":doctor.build_hints(full_log) + ([glyph] if glyph else []), "glyph_warning":bool(glyph),"cancelled":reason=="cancelled"}
         if reason != "finished":
             result["log"] += "\nBuild cancelled." if reason=="cancelled" else "\nBuild exceeded 120-second safety timeout."

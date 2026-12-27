@@ -96,10 +96,24 @@ $("testPdf").onclick=()=>run(async()=>{
 });
 $("doctor").onclick=()=>run(async()=>{$("doctorDialog").showModal();await checkDoctor();});
 $("doctorRetry").onclick=()=>run(checkDoctor);
-$("glyphProbe").onclick=()=>run(async()=>{const report=$("doctorReport");if(!project){report.textContent="Select a project first.";return;}await save();$("glyphProbe").disabled=true;report.textContent+="\n\nTesting sample glyphs…";try{const d=await api("/api/glyph-probe",{compiler:$("compiler").value||"pdflatex",font:$("glyphFont").value.trim()});report.textContent+="\n"+d.status.toUpperCase()+" — "+d.name+"\n"+d.detail;}catch(e){report.textContent+="\n"+e.message;}finally{$("glyphProbe").disabled=false;}});
+function renderGlyphProbe(d){
+ const box=$("glyphProbeResult");box.replaceChildren();
+ const wrap=document.createElement("div");wrap.className="doctor-warning "+(d.status||"warning");
+ const title=document.createElement("p");
+ const strong=document.createElement("strong");strong.textContent=(d.status==="pass"?"Check passed: ":(d.status==="error"?"Check inconclusive: ":"Warning: "));
+ title.append(strong, document.createTextNode(d.summary||d.detail||""));
+ wrap.append(title);
+ const details=document.createElement("details");
+ const summary=document.createElement("summary");summary.textContent="Show details";
+ const pre=document.createElement("pre");pre.style.whiteSpace="pre-wrap";pre.style.margin="8px 0 0";pre.style.maxHeight="20vh";
+ pre.textContent=d.details||d.detail||"";
+ details.append(summary, pre);wrap.append(details);box.append(wrap);
+}
+$("glyphProbe").onclick=()=>run(async()=>{const box=$("glyphProbeResult");if(!project){box.textContent="Select a project first.";return;}await save();$("glyphProbe").disabled=true;box.textContent="Testing sample glyphs…";try{const d=await api("/api/glyph-probe",{compiler:$("compiler").value||"pdflatex",font:$("glyphFont").value.trim()});renderGlyphProbe(d);}catch(e){box.textContent=e.message;}finally{$("glyphProbe").disabled=false;}});
 $("doctorClose").onclick=()=>$("doctorDialog").close();
 $("doctorCopy").onclick=async()=>{
- const parts=[$("doctorReport").textContent,$("testPdfResult").textContent];
+ const gp=$("glyphProbeResult").innerText||$("glyphProbeResult").textContent||"";
+ const parts=[$("doctorReport").textContent,$("testPdfResult").textContent,gp.trim()?("Glyph probe result:\n"+gp.trim()):""];
  try{await navigator.clipboard.writeText(parts.filter(Boolean).join("\n\n"));status("Diagnostic report copied");}
  catch(e){status("Select and copy the report manually");}
 };
