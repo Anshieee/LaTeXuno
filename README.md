@@ -4,7 +4,7 @@ Write LaTeX, manage BibTeX references and compile a PDF on your own computer.
 
 An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.5.1-alpha).
 
-[Contribute](CONTRIBUTING.md) · [Give feedback](https://github.com/ohi07/LaTeXuno/issues/new?template=feedback.md) · [Open tasks](https://github.com/ohi07/LaTeXuno/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) · [Roadmap](#roadmap)
+[Contribute](CONTRIBUTING.md) · [Give feedback](https://github.com/ohi07/LaTeXuno/issues/new?template=feedback.md) · [Open tasks](https://github.com/ohi07/LaTeXuno/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) · [Roadmap](#roadmap) · [Join the discussion](https://github.com/ohi07/LaTeXuno/discussions/20)
 
 ![LaTeXuno research paper editor with a section outline and successful build log](docs/workspace.png)
 
