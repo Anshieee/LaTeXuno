@@ -70,6 +70,38 @@ class WorkspaceTests(unittest.TestCase):
             finally:
                 app.ROOT = old
 
+    def test_diagnostic_sources_bounds_and_skips_non_tex(self):
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)
+            (p/"main.tex").write_text("ok")
+            (p/"notes.md").write_text("বাংলা")
+            (p/"huge.tex").write_text("x"*1_000_001)
+            names,sources=app.diagnostic_sources(p)
+            self.assertIn("main.tex",sources)
+            self.assertNotIn("notes.md",sources)
+            self.assertNotIn("huge.tex",sources)
+
+    def test_compile_scans_sources_only_for_glyph_problems(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)
+            (p/"main.tex").write_text(app.START)
+            (p/"chapter.tex").write_text("বাংলা")
+            (p/"notes.md").write_text("বাংলা")
+            with patch("app.shutil.which", return_value="/fake/latexmk"), patch(
+                    "app.builds.execute", return_value=(0, b"Output written", "finished")), patch(
+                    "app.diagnostic_sources", side_effect=AssertionError("scanned without a glyph problem")) as scan:
+                result=app.compile_project(p)
+                self.assertFalse(result["glyph_warning"])
+                self.assertFalse(scan.called)
+            with patch("app.shutil.which", return_value="/fake/latexmk"), patch(
+                    "app.builds.execute", return_value=(0, b"Missing character: no glyph", "finished")), patch(
+                    "app.diagnostic_sources", wraps=app.diagnostic_sources) as scan:
+                result=app.compile_project(p)
+                self.assertTrue(result["glyph_warning"])
+                self.assertEqual(scan.call_count,1)
+                self.assertTrue(any("Bangla-capable font" in h for h in result["hints"]))
+
     @unittest.skipUnless(shutil.which("latexmk") and shutil.which("pdflatex"),"TeX tools not available")
     def test_custom_entrypoint(self):
         with tempfile.TemporaryDirectory() as t:

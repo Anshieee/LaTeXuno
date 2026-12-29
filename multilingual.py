@@ -128,10 +128,13 @@ def sample_probe(sources, engine, font=""):
         pdf_ok = reason == "finished" and code == 0 and (work / "sample.pdf").is_file()
         if glyph_problem(log):
             action = _font_suggestion(found, engine, font)
-            built = "The test sample compiled, but " if pdf_ok else "The test sample did not confirm correct rendering, and "
-            summary = "Missing characters may not appear correctly in the PDF. " + action
-            details = (built + "some characters were reported as missing in the sample output. "
-                       "This does not prove that a specific font is missing from your system; it means the selected font/compiler combination could not render those characters. "
+            built = ("The test PDF built successfully, but please check your own document before submitting it."
+                     if pdf_ok else
+                     "The test sample did not build, so this is about how characters may appear, not a confirmed build failure.")
+            summary = "Some characters may not appear correctly in your PDF. " + built + " " + action
+            details = (("Some characters were reported as missing in the sample output. " if pdf_ok else
+                        "The sample build did not complete and characters were reported as missing in its output. ")
+                       + "This does not prove that a specific font is missing from your system; it means the selected font/compiler combination could not render those characters. "
                        "Check the real PDF before submitting. "
                        "Sample: " + label + ". "
                        "Limitations: this probe uses bounded text samples only and does not verify shaping, direction, or complete project font coverage.")
@@ -139,14 +142,18 @@ def sample_probe(sources, engine, font=""):
             row.update({"summary": summary, "details": details, "kind": "glyph-missing"})
             return row
         if not pdf_ok:
-            summary = "The glyph sample could not be checked. Try the check again after reviewing your TeX setup."
+            summary = ("We couldn't confirm whether your characters will appear correctly. Try the check again. "
+                       "If it still cannot be checked, open Show details, use Copy report, and review or remove any "
+                       "personal information before sharing it with someone who can help.")
             details = ("The sample build did not complete, so missing characters could not be confirmed or ruled out. "
-                       "Check the selected compiler, TeX setup, and font name, then retry. "
+                       "No font is claimed to be missing: the check could not run. "
+                       "Check the selected compiler, TeX setup and font name, then retry. "
                        "Sample: " + label + ".")
             row = doctor.row("Glyph probe", "error", summary + "\n\nDetails: " + details)
             row.update({"summary": summary, "details": details, "kind": "glyph-inconclusive"})
             return row
-        summary = "No missing-glyph warning was detected in this sample."
+        summary = ("No missing-glyph warning was detected: the test sample built successfully. "
+                   "This does not guarantee how your own document renders.")
         details = ("The sample compiled and no missing-character warning was detected for the scanned script sample. "
                    "This does not verify the project's own font settings, shaping, direction, or complete coverage. "
                    "Check the real PDF before submitting. "
