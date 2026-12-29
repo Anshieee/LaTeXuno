@@ -95,11 +95,12 @@ $("testPdf").onclick=()=>run(async()=>{
  finally{$("testPdf").disabled=$("doctorRetry").disabled=false;}
 });
 $("doctor").onclick=()=>run(async()=>{$("doctorDialog").showModal();await checkDoctor();});
-$("doctorRetry").onclick=()=>{clearGlyphProbe();return run(checkDoctor);};
+$("doctorRetry").onclick=()=>{clearGlyphProbe();if(busy){pendingDoctorRetry=true;status("Retrying checks after the current one finishes…");return;}run(checkDoctor);};
 $("compiler").onchange=()=>clearGlyphProbe();
 $("glyphFont").oninput=()=>clearGlyphProbe();
-let lastGlyphProbe=null;
-function clearGlyphProbe(){lastGlyphProbe=null;const box=$("glyphProbeResult");if(box)box.replaceChildren();}
+let lastGlyphProbe=null, pendingDoctorRetry=false;
+const probeGuard=ProbeGuard.createProbeGuard();
+function clearGlyphProbe(){probeGuard.invalidate();lastGlyphProbe=null;const box=$("glyphProbeResult");if(box)box.replaceChildren();}
 function renderGlyphProbe(d){
  const box=$("glyphProbeResult");box.replaceChildren();
  const wrap=document.createElement("div");wrap.className="doctor-warning "+(d.status||"warning");
@@ -114,7 +115,7 @@ function renderGlyphProbe(d){
  pre.textContent=d.details||d.detail||"";
  details.append(summary, pre);wrap.append(details);box.append(wrap);
 }
-$("glyphProbe").onclick=()=>run(async()=>{const box=$("glyphProbeResult");clearGlyphProbe();if(!project){box.textContent="Select a project first.";return;}await save();$("glyphProbe").disabled=true;box.textContent="Testing sample glyphs…";try{const d=await api("/api/glyph-probe",{compiler:$("compiler").value||"pdflatex",font:$("glyphFont").value.trim()});renderGlyphProbe(d);}catch(e){box.textContent=e.message;}finally{$("glyphProbe").disabled=false;}});
+$("glyphProbe").onclick=()=>run(async()=>{const box=$("glyphProbeResult");clearGlyphProbe();if(!project){box.textContent="Select a project first.";return;}const token=probeGuard.next();await save();$("glyphProbe").disabled=true;box.textContent="Testing sample glyphs…";try{const d=await api("/api/glyph-probe",{compiler:$("compiler").value||"pdflatex",font:$("glyphFont").value.trim()});if(!probeGuard.isCurrent(token))return;renderGlyphProbe(d);}catch(e){if(!probeGuard.isCurrent(token))return;box.textContent=e.message;}finally{$("glyphProbe").disabled=false;if(pendingDoctorRetry){pendingDoctorRetry=false;setTimeout(()=>run(checkDoctor),0);}}});
 $("doctorClose").onclick=()=>$("doctorDialog").close();
 $("doctorCopy").onclick=async()=>{
  const gp=lastGlyphProbe?[lastGlyphProbe.heading+lastGlyphProbe.summary,lastGlyphProbe.details].filter(Boolean).join("\n"):"";

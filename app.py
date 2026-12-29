@@ -148,11 +148,15 @@ def compile_project(p, entry="main.tex", compiler="pdflatex", cancel_event=None)
         glyph = multilingual.glyph_hint(full_log)
         if glyph:
             # Only when the log reports missing characters: the scan is bounded
-            # (TeX sources, 1 MB per file, 20 MB and 2000 files in total) and
-            # it is not worth paying for on every build.
-            with LOCK:
-                _, sources = diagnostic_sources(p)
-            glyph = multilingual.glyph_hint(full_log, found=multilingual.samples(sources), engine=compiler)
+            # (TeX sources, 1 MB per file, 20 MB and 2000 files in total) and it
+            # is not worth paying for on every build. It reads the compiled
+            # snapshot, not the live project, and a read failure keeps the
+            # generic hint instead of turning a successful build into an error.
+            try:
+                _, sources = diagnostic_sources(work)
+                glyph = multilingual.glyph_hint(full_log, found=multilingual.samples(sources), engine=compiler)
+            except OSError:
+                pass
         result = {"ok":False,"log":log,"diagnostics":builds.diagnostics(log),"hints":doctor.build_hints(full_log) + ([glyph] if glyph else []), "glyph_warning":bool(glyph),"cancelled":reason=="cancelled"}
         if reason != "finished":
             result["log"] += "\nBuild cancelled." if reason=="cancelled" else "\nBuild exceeded 120-second safety timeout."

@@ -100,7 +100,24 @@ class WorkspaceTests(unittest.TestCase):
                 result=app.compile_project(p)
                 self.assertTrue(result["glyph_warning"])
                 self.assertEqual(scan.call_count,1)
+                # The scan reads the compiled snapshot, not the live project.
+                scanned=Path(scan.call_args[0][0])
+                self.assertNotEqual(scanned,p)
+                self.assertFalse(scanned.is_relative_to(p))
                 self.assertTrue(any("Bangla-capable font" in h for h in result["hints"]))
+
+    def test_compile_keeps_the_generic_hint_when_the_scan_fails(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as t:
+            p=Path(t)
+            (p/"main.tex").write_text(app.START)
+            (p/"chapter.tex").write_text("বাংলা", encoding="utf-8")
+            with patch("app.shutil.which", return_value="/fake/latexmk"), patch(
+                    "app.builds.execute", return_value=(0, b"Missing character: no glyph", "finished")), patch(
+                    "app.diagnostic_sources", side_effect=OSError("unreadable")):
+                result=app.compile_project(p)
+                self.assertTrue(result["glyph_warning"])
+                self.assertTrue(any("covers the detected scripts" in h for h in result["hints"]))
 
     @unittest.skipUnless(shutil.which("latexmk") and shutil.which("pdflatex"),"TeX tools not available")
     def test_custom_entrypoint(self):
