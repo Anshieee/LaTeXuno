@@ -5,7 +5,13 @@ const $=s=>document.getElementById(s), token=document.querySelector('meta[name=t
 let project="", file="", dirty=false, busy=false, timer, names=[];
 const editor=$("editor");
 function url(path,extra={}){return path+"?"+new URLSearchParams({token,project,...extra});}
-async function api(path,body,extra={}){const res=await fetch(body?path:url(path,extra),body?{method:"POST",headers:{"Content-Type":"application/json","X-LaTeXuno-Token":token},body:JSON.stringify({project,...body})}:{});const data=await res.json();if(!res.ok)throw Error(data.error||"Request failed");return data;}
+async function api(path,body,extra={}){
+ const res=await fetch(body?path:url(path,extra),body?{method:"POST",headers:{"Content-Type":"application/json","X-LaTeXuno-Token":token},body:JSON.stringify({project,...body})}:{});
+ const data=await res.json();
+ if(res.status===409&&path==="/api/image"&&data.suggestion)return data;
+ if(!res.ok)throw Error(data.error||"Request failed");
+ return data;
+}
 function status(s){$("status").textContent=s;}
 function changed(v){dirty=v;$("dirty").textContent=v?"Unsaved":"Saved";refreshEditor();clearTimeout(timer);if(v)timer=setTimeout(autoSave,900);}
 function autoSave(){if(!dirty)return;if(busy){timer=setTimeout(autoSave,500);return;}run(save);}
@@ -41,11 +47,34 @@ $("export").onclick=()=>run(async()=>{if(!project)throw Error("Select a project"
 function insert(t){if(!file)return;editor.setRangeText(t,editor.selectionStart,editor.selectionEnd,"end");changed(true);editor.focus();}
 const snippets={section:"\\section{New section}\n",bold:"\\textbf{Text}",math:"\\begin{equation}\n E = mc^2\n\\end{equation}\n",table:"\\begin{tabular}{lc}\nMethod & Score \\\\\nBaseline & 0.85 \\\\\n\\end{tabular}\n"};
 document.querySelectorAll("[data-insert]").forEach(b=>b.onclick=()=>{if(!busy)insert(snippets[b.dataset.insert]);});
-function read64(f){if(f.size>21_000_000)throw Error("File exceeds 21 MB upload limit");return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(",")[1]);r.onerror=reject;r.readAsDataURL(f);});}
+function read64(f){if(f.size>21_000_000)throw Error("File exceeds 21 MB upload limit");return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(",")[1]);r.onerror=()=>reject(r.error||Error("Could not read file"));r.readAsDataURL(f);});}
 function dialog(id){const d=$(id);return new Promise(resolve=>{d.returnValue="cancel";d.addEventListener("close",()=>resolve(d.returnValue==="ok"),{once:true});d.showModal();});}
 function escapeTex(v){return v.replace(/[\\{}%&#_$~^]/g,c=>({"\\":"\\textbackslash{}","~":"\\textasciitilde{}","^":"\\textasciicircum{}"}[c]||"\\"+c));}
-async function upload(f){if(!project||!file)throw Error("Open a project and text file first");if(!await dialog("figureDialog"))return;const name=f.name.replace(/[^a-zA-Z0-9_.-]/g,"_");const result=await api("/api/image",{name,data:await read64(f)});const label=name.replace(/\.[^.]+$/,"").replace(/[^a-zA-Z0-9-]/g,"-");
-insert("\n\\begin{figure}["+$("placement").value+"]\n  \\centering\n  \\includegraphics[width="+Number($("width").value)/100+"\\linewidth]{"+result.file+"}\n  \\caption{"+escapeTex($("caption").value)+"}\n  \\label{fig:"+label+"}\n\\end{figure}\n");await save();await list();status("Figure imported and saved");}
+async function upload(f){
+ if(!project||!file)throw Error("Open a project and text file first");
+ const extension=f.name.match(/\.(png|jpe?g|pdf)$/i);
+ if(!extension)throw Error("Use PNG, JPEG or PDF");
+ if(!await dialog("figureDialog"))return;
+ const stem=f.name.slice(0,-extension[0].length).replace(/[^a-zA-Z0-9_.-]+/g,"_").replace(/^[_.-]+|[_.-]+$/g,"");
+ let name=(stem||"figure")+extension[0];
+ const data=await read64(f);
+ await save();
+ let result=await api("/api/image",{name,data});
+ while(result.suggestion){
+  $("figureConflict").textContent=name+" already exists. Keep the original and import this image as "+result.suggestion+"?";
+  if(!await dialog("renameFigure")){status("Figure import cancelled");return;}
+  name=result.suggestion;
+  result=await api("/api/image",{name,data});
+ }
+ const previous=editor.value,start=editor.selectionStart,end=editor.selectionEnd;
+ insert("\n\\begin{figure}["+$("placement").value+"]\n  \\centering\n  \\includegraphics[width="+Number($("width").value)/100+"\\linewidth]{"+result.file+"}\n  \\caption{"+escapeTex($("caption").value)+"}\n  \\label{"+result.label+"}\n\\end{figure}\n");
+ try{await save();}
+ catch(e){
+  editor.value=previous;editor.setSelectionRange(start,end);changed(false);
+  throw Error("Imported "+result.file+" but could not save "+file+". "+e.message);
+ }
+ await list();status("Figure imported and saved");
+}
 $("filter").oninput=renderFiles;
 $("import").onclick=()=>$("zip").click();
 $("zip").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)run(async()=>{const name=prompt("New project name",f.name.replace(/\.zip$/i,"").replace(/[^a-zA-Z0-9_. -]/g,"_"));if(!name)return;if(!confirm("Only import and compile projects you trust. Continue?"))return;await save();const result=await api("/api/import",{project:name,data:await read64(f)});await projects(name);status("Project imported");if(result.skipped.length)$("log").textContent="Skipped unsupported files:\n"+result.skipped.join("\n");});};
