@@ -55,7 +55,7 @@ $("tableBuilder").onclick=()=>run(async()=>{if(!file)return;if(!await dialog("ta
 $("image").onchange=e=>{const f=e.target.files[0];if(f)run(()=>upload(f));e.target.value="";};
 $("drop").ondragover=e=>e.preventDefault();$("drop").ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)run(()=>upload(f));};
 let citations=[];
-function showCitations(){const list=$("citationList");list.replaceChildren();for(const c of citations.filter(c=>c.key.toLowerCase().includes($("citationSearch").value.toLowerCase()))){const b=document.createElement("button");b.textContent=c.key+" · "+c.file;b.onclick=()=>{if(!file?.endsWith(".tex")){$("refsStatus").textContent="Open a TeX file before inserting citations";return;}$("refsDialog").close();insert("\\cite{"+c.key+"}");};list.append(b);}}
+function showCitations(){const list=$("citationList");list.replaceChildren();const query=$("citationSearch").value;const matches=citations.filter(c=>c.key.toLowerCase().includes(query.toLowerCase()));$("citationEmpty").textContent=matches.length?"":citations.length?`No citation keys match "${query}".`:"No references yet. Add a BibTeX entry or import a .bib file.";for(const c of matches){const b=document.createElement("button");b.textContent=c.key+" · "+c.file;b.onclick=()=>{if(!file?.endsWith(".tex")){$("refsStatus").textContent="Open a TeX file before inserting citations";return;}$("refsDialog").close();insert("\\cite{"+c.key+"}");};list.append(b);}}
 async function loadCitations(){citations=await api("/api/citations");showCitations();}
 $("references").onclick=()=>run(async()=>{if(!project)throw Error("Choose a project");await save();await loadCitations();$("refsDialog").showModal();});
 $("citationSearch").oninput=showCitations;
