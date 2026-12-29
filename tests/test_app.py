@@ -74,7 +74,7 @@ class WorkspaceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t)
             (p/"main.tex").write_text("ok")
-            (p/"notes.md").write_text("বাংলা")
+            (p/"notes.md").write_text("বাংলা", encoding="utf-8")
             (p/"huge.tex").write_text("x"*1_000_001)
             names,sources=app.diagnostic_sources(p)
             self.assertIn("main.tex",sources)
@@ -86,8 +86,8 @@ class WorkspaceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             p=Path(t)
             (p/"main.tex").write_text(app.START)
-            (p/"chapter.tex").write_text("বাংলা")
-            (p/"notes.md").write_text("বাংলা")
+            (p/"chapter.tex").write_text("বাংলা", encoding="utf-8")
+            (p/"notes.md").write_text("বাংলা", encoding="utf-8")
             with patch("app.shutil.which", return_value="/fake/latexmk"), patch(
                     "app.builds.execute", return_value=(0, b"Output written", "finished")), patch(
                     "app.diagnostic_sources", side_effect=AssertionError("scanned without a glyph problem")) as scan:
