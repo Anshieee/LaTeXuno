@@ -118,6 +118,38 @@ def diagnostic_sources(p):
         budget -= size
     return names, sources
 
+def import_image(p, name, data):
+    target = safe(p, "figures/" + name)
+    if "/" in name or target.suffix.lower() not in IMAGES:
+        raise ValueError("Use PNG, JPEG or PDF")
+
+    # Different filenames can yield the same label. The diagnostics preview skips long chapters.
+    used = set()
+    for source in files(p):
+        if source.lower().endswith((".tex", ".ltx", ".tikz")):
+            text = safe(p, source).read_text(encoding="utf-8", errors="replace")
+            used.update(re.findall(r"\\label\s*\{(fig:[^{}]+)\}", text))
+    stem = "fig:" + re.sub(r"[^A-Za-z0-9-]", "-", target.stem)
+    label = stem
+    index = 2
+    while label in used:
+        label = f"{stem}-{index}"
+        index += 1
+
+    target.parent.mkdir(exist_ok=True)
+    try:
+        with target.open("xb") as out:
+            out.write(data)
+    except FileExistsError:
+        # A suggestion does not reserve a file. Check again on confirmation.
+        index = 2
+        while True:
+            suggestion = f"{target.stem}-{index}{target.suffix}"
+            if not target.with_name(suggestion).exists():
+                return {"suggestion": suggestion}
+            index += 1
+    return {"file": target.relative_to(p).as_posix(), "label": label}
+
 def compiler_status():
     return {"latexmk": bool(shutil.which("latexmk")), "engines": {name: bool(shutil.which(name)) for name in ENGINES}}
 
@@ -178,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
             u = urlsplit(self.path)
             q = {k:v[0] for k,v in parse_qs(u.query).items()}
             if u.path == "/":
-                return self.send((WEB/"index.html").read_text().replace("__TOKEN__", TOKEN).encode(), "text/html; charset=utf-8")
+                return self.send((WEB/"index.html").read_text(encoding="utf-8").replace("__TOKEN__", TOKEN).encode(), "text/html; charset=utf-8")
             if u.path in ("/style.css", "/app.js"):
                 return self.send((WEB/u.path[1:]).read_bytes(), mimetypes.guess_type(u.path)[0])
             if q.get("token") != TOKEN:
@@ -303,14 +335,9 @@ class Handler(BaseHTTPRequestHandler):
                     atomic_write(f, b["text"].encode("utf-8"))
                     return self.send({"ok":True})
                 if self.path == "/api/image":
-                    f = safe(p,"figures/"+b["name"])
-                    if "/" in b["name"] or f.suffix.lower() not in IMAGES:
-                        raise ValueError("Use PNG, JPEG or PDF")
-                    f.parent.mkdir(exist_ok=True)
                     data = base64.b64decode(b["data"],validate=True)
-                    with f.open("xb") as out:
-                        out.write(data)
-                    return self.send({"file":f.relative_to(p).as_posix()})
+                    result = import_image(p, b["name"], data)
+                    return self.send(result, status=409 if "suggestion" in result else 200)
             raise ValueError("Unknown endpoint")
         except (ValueError, KeyError, OSError, TypeError, zipfile.BadZipFile, RuntimeError, subprocess.TimeoutExpired) as e:
             self.send({"error":str(e)},status=400)
