@@ -119,6 +119,27 @@ class WorkspaceTests(unittest.TestCase):
                 self.assertTrue(result["glyph_warning"])
                 self.assertTrue(any("covers the detected scripts" in h for h in result["hints"]))
 
+    def test_static_probe_guard_served(self):
+        import threading
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+        port = server.server_port
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            req = urllib.request.Request(f"http://127.0.0.1:{port}/probe-guard.js")
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                body = resp.read()
+                self.assertEqual(resp.status, 200)
+                self.assertIn("javascript", resp.headers.get("Content-Type", ""))
+                self.assertEqual(body, (app.WEB / "probe-guard.js").read_bytes())
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
     @unittest.skipUnless(shutil.which("latexmk") and shutil.which("pdflatex"),"TeX tools not available")
     def test_custom_entrypoint(self):
         with tempfile.TemporaryDirectory() as t:

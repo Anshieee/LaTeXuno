@@ -190,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
             q = {k:v[0] for k,v in parse_qs(u.query).items()}
             if u.path == "/":
                 return self.send((WEB/"index.html").read_text().replace("__TOKEN__", TOKEN).encode(), "text/html; charset=utf-8")
-            if u.path in ("/style.css", "/app.js"):
+            if u.path in ("/style.css", "/app.js", "/probe-guard.js"):
                 return self.send((WEB/u.path[1:]).read_bytes(), mimetypes.guess_type(u.path)[0])
             if q.get("token") != TOKEN:
                 return self.send({"error":"Invalid token"}, status=403)
