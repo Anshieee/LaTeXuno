@@ -48,6 +48,56 @@ class WorkspaceTests(unittest.TestCase):
             (p/".preview.pdf").touch()
             self.assertEqual(app.files(p),["main.tex"])
 
+    def test_figure_collision_waits_for_confirmation(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t)
+            first = app.import_image(p, "flow_plot.png", b"original")
+            self.assertEqual(first, {"file": "figures/flow_plot.png", "label": "fig:flow-plot"})
+            (p / "figures/flow_plot-2.png").write_bytes(b"second")
+
+            conflict = app.import_image(p, "flow_plot.png", b"new")
+            self.assertEqual(conflict, {"suggestion": "flow_plot-3.png"})
+            # Cancelling here sends no second request.
+            self.assertEqual((p / first["file"]).read_bytes(), b"original")
+            self.assertEqual(app.files(p), ["figures/flow_plot-2.png", "figures/flow_plot.png"])
+
+            accepted = app.import_image(p, conflict["suggestion"], b"new")
+            self.assertEqual(accepted["file"], "figures/flow_plot-3.png")
+            self.assertEqual(accepted["label"], "fig:flow-plot-3")
+            self.assertEqual((p / accepted["file"]).read_bytes(), b"new")
+            self.assertEqual((p / first["file"]).read_bytes(), b"original")
+
+    def test_figure_labels_include_nested_sources(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t)
+            (p / "sections").mkdir()
+            (p / "sections/results.tex").write_text(
+                r"\label{fig:plot}\label{fig:plot-2}", encoding="utf-8"
+            )
+            result = app.import_image(p, "plot.pdf", b"pdf")
+            self.assertEqual(result, {"file": "figures/plot.pdf", "label": "fig:plot-3"})
+            for name in ("plot.jpg", "scan.JPEG"):
+                self.assertEqual(app.import_image(p, name, b"jpeg")["file"], "figures/" + name)
+
+    def test_figure_labels_outside_the_diagnostics_preview(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t)
+            chapter = p / "sections"
+            chapter.mkdir()
+            (chapter / "long.tex").write_bytes(b"x" * 1_000_000 + rb"\label{fig:flow-plot}")
+            (chapter / "appendix.ltx").write_bytes(rb"\label{fig:flow-plot-2}")
+            (chapter / "chart.tikz").write_bytes(rb"\label{fig:flow-plot-3}")
+            result = app.import_image(p, "flow_plot.png", b"png")
+            self.assertEqual(result["label"], "fig:flow-plot-4")
+
+    def test_figure_paths_stay_in_figures(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t)
+            for name in ("../plot.png", "other/plot.jpg", "plot.tex", "plot.svg"):
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    app.import_image(p, name, b"bad")
+            self.assertEqual(app.files(p), [])
+
     def test_zip_import_and_traversal(self):
         with tempfile.TemporaryDirectory() as t:
             old = app.ROOT

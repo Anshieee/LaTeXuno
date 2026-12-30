@@ -4,7 +4,7 @@ Write LaTeX, manage BibTeX references and compile a PDF on your own computer.
 
 An independent, open-source, local-first LaTeX workspace. Early development prototype (v0.5.1-alpha).
 
-[Contribute](CONTRIBUTING.md) · [Give feedback](https://github.com/ohi07/LaTeXuno/issues/new?template=feedback.md) · [Open tasks](https://github.com/ohi07/LaTeXuno/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
+[Contribute](CONTRIBUTING.md) · [Give feedback](https://github.com/ohi07/LaTeXuno/issues/new?template=feedback.md) · [Open tasks](https://github.com/ohi07/LaTeXuno/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) · [Roadmap](#roadmap) · [Join the discussion](https://github.com/ohi07/LaTeXuno/discussions/20)
 
 ![LaTeXuno research paper editor with a section outline and successful build log](docs/workspace.png)
 
@@ -30,17 +30,24 @@ Create a **New project** using **Research paper**, open `main.tex` and select **
 
 ### Ways to contribute
 
-[Explain empty citation search results](https://github.com/ohi07/LaTeXuno/issues/1) · [Label the citation and snapshot inputs](https://github.com/ohi07/LaTeXuno/issues/2)
+LaTeXuno is built for students, researchers and anyone who wants a convenient, free local LaTeX workflow. Developers, designers, technical writers, translators and testers are welcome, including first-time contributors. You don't need to write code to help.
 
-Check the issue status before starting. See the [contributor guide](CONTRIBUTING.md) for setup and checks.
+| Area | Where help is needed |
+| --- | --- |
+| First PR / frontend | [#2 Accessible dialog labels](https://github.com/ohi07/LaTeXuno/issues/2) |
+| Python / JavaScript | [#5 Remember the project root](https://github.com/ohi07/LaTeXuno/issues/5), [#17 First-build preflight](https://github.com/ohi07/LaTeXuno/issues/17) |
+| TeX and multilingual QA | [#8 Bangla, Arabic and Devanagari rendering](https://github.com/ohi07/LaTeXuno/issues/8), [#19 Portable package and desktop testing](https://github.com/ohi07/LaTeXuno/issues/19), [#22 Citation browser QA](https://github.com/ohi07/LaTeXuno/issues/22) |
+| Reviews | [#16 Glyph guidance PR](https://github.com/ohi07/LaTeXuno/pull/16) addresses [#15](https://github.com/ohi07/LaTeXuno/issues/15); [#9 Troubleshooting PR](https://github.com/ohi07/LaTeXuno/pull/9) addresses assigned issue [#6](https://github.com/ohi07/LaTeXuno/issues/6). Other [open PRs](https://github.com/ohi07/LaTeXuno/pulls) also welcome constructive review. |
+
+Comment on an open issue with your proposed approach before starting, and check whether someone is already working on it. Open a small PR with reproducible checks or share a test report using a fictional project. See [CONTRIBUTING.md](CONTRIBUTING.md). For security concerns, use [SECURITY.md](SECURITY.md), not public exploit reports.
 
 ## Current features
 
 - Create and switch local projects; create nested source files.
 - Edit TeX and bibliography files, save with Ctrl/Cmd+S.
-- Drag/drop PNG, JPEG and PDF figures; generate figure markup at the cursor.
+- Drag/drop PNG, JPEG and PDF figures; generate figure markup at the cursor. Filename collisions offer a new name or cancellation without overwriting the original ([#23](https://github.com/ohi07/LaTeXuno/pull/23)).
 - Insert section, bold, equation and table snippets.
-- Compile main.tex locally with latexmk and pdfLaTeX, inspect build logs and preview the real PDF.
+- Compile the selected entrypoint locally using latexmk and an installed pdfLaTeX, XeLaTeX or LuaLaTeX engine, inspect build logs and preview the real PDF.
 - Import and export source project ZIP archives (21 MB compressed upload limit; 100 MB expanded limit).
 - Select a TeX compilation entrypoint.
 - Autosave after a short pause, syntax coloring, outline, file search, line/column indicator, dark/light themes.
@@ -49,7 +56,7 @@ Check the issue status before starting. See the [contributor guide](CONTRIBUTING
 ## Research workflow (v0.3)
 
 - Choose a research article, report, thesis or lecture notes starter when creating a project.
-- Open References to search citation keys, insert citations, paste a BibTeX entry or import a .bib file exported from Zotero or another reference manager. Templates include references.bib; for other files add the corresponding bibliography command.
+- Open References to search citation keys, insert citations, paste a BibTeX entry or import a .bib file exported from Zotero or another reference manager. Empty-library and no-match messages are implemented ([#21](https://github.com/ohi07/LaTeXuno/pull/21)); real-browser QA remains open ([#22](https://github.com/ohi07/LaTeXuno/issues/22)). Templates include references.bib; for other files add the corresponding bibliography command.
 - Optional DOI lookup sends only the entered DOI to Crossref after confirmation. Metadata should be reviewed before adding. Offline editing remains available.
 - Create named local Git snapshots from History (requires Git). Snapshots are stored in .latexuno-history inside the project; no remote push, automatic restore or history export is provided.
 
@@ -78,7 +85,7 @@ Doctor never builds the user's project or enables shell escape. Its optional **T
 
 Thanks to [easycvbd](https://github.com/easycvbd) for suggesting these multilingual checks in [discussion #216425](https://github.com/orgs/community/discussions/216425).
 
- Its checks are advisory and intentionally do not evaluate arbitrary TeX macros, custom search paths or all package dependencies. Actual build errors remain authoritative. A successful report does not guarantee a successful PDF build.
+Its checks are advisory and intentionally do not evaluate arbitrary TeX macros, custom search paths or all package dependencies. Actual build errors remain authoritative. A successful report does not guarantee a successful PDF build.
 
 Community feedback: [GitHub discussion #216425](https://github.com/orgs/community/discussions/216425), with thanks to aaas72, trippiez, ShashankS1011 and Zakariaa-Adli.
 
@@ -94,11 +101,32 @@ python -m unittest discover -s tests -v
 
 ## Roadmap
 
-- v0.2: initial syntax coloring, autosave, ZIP import, entrypoint selection, figure controls and spreadsheet paste. Rich autocomplete and full visual table editing remain future enhancements.
-- v0.3: reference library, DOI lookup, BibTeX import, templates and local Git snapshots. Direct Zotero sync, SyncTeX and alternate compiler engines remain future work.
-- v0.4: desktop packaging, accessible themes and cross-platform CI.
-- Later: sandboxed compilation, optional self-hosted collaboration and local AI.
+Last reviewed: 30 December 2026. These are proposed release milestones, not fixed dates or promises. Features land when tests and review support them. The priority is a dependable local editor before adding hosted services.
 
+| Milestone | Planned scope | Exit criteria |
+| --- | --- | --- |
+| v0.5.1-alpha (current) | Local projects, figures, references, PDF builds, ZIP import/export, Git snapshots, experimental desktop packaging, optional Doctor & multilingual sample probes. | Existing alpha; real TeX/platform validation still needed. |
+| v0.6 — Reliable first build | Remember confirmed root/engine, first-build save and PDF guidance, actionable Doctor messages, platform troubleshooting, multilingual rendering and accessibility checks ([#5](https://github.com/ohi07/LaTeXuno/issues/5), [#6](https://github.com/ohi07/LaTeXuno/issues/6), [#8](https://github.com/ohi07/LaTeXuno/issues/8), [#15](https://github.com/ohi07/LaTeXuno/issues/15), [#17](https://github.com/ohi07/LaTeXuno/issues/17)). | Reproducible success and failure/recovery cases; real engine tests on supported platforms; review open PRs. |
+| v0.7 — Writing and asset workflow | Safe figure collision handling merged ([#23](https://github.com/ohi07/LaTeXuno/pull/23)); next: reusable asset picker, paste/drag/drop improvements, visual table editing, snippets and LaTeX-aware completion, keyboard navigation and editor/preview polish. | No silent overwrite or data loss; correct project-relative references; accessible keyboard and regression checks. |
+| v0.8 — Research productivity | Citation empty states merged ([#21](https://github.com/ohi07/LaTeXuno/pull/21)); browser QA ([#22](https://github.com/ohi07/LaTeXuno/issues/22)), accessible dialog labels ([#2](https://github.com/ohi07/LaTeXuno/issues/2)), citation validation, optional Zotero import/sync, SyncTeX source/PDF navigation, project search and history restore with confirmation. | Offline core remains functional; original sources preserved; reproducible bibliography and SyncTeX checks. |
+| v0.9 — Desktop beta | Support matrix, real package and native webview QA ([#19](https://github.com/ohi07/LaTeXuno/issues/19)), installers, release automation, backup/recovery and performance measurements on larger projects. | Verify Windows/macOS/Linux workflows and document platform limitations; signed distribution or explicit unsigned status. |
+| v1.0 — Stable local editor | Consolidate core writing, image/reference workflow, build diagnostics, accessibility, reliability, recovery, and documentation. | No known release-blocking data-loss or security bugs; reproducible tests, support documentation and upgrade guidance. |
+
+### Recent progress on main
+
+- Optional minimal PDF test: [#10](https://github.com/ohi07/LaTeXuno/pull/10), thanks to @rashed4t4y.
+- Citation empty states: [#21](https://github.com/ohi07/LaTeXuno/pull/21), thanks to @jay23606. Manual browser QA remains open.
+- Safe figure filename collisions: [#23](https://github.com/ohi07/LaTeXuno/pull/23), thanks to @buchardexme-spec. All three CI platform jobs passed; native webview and large-project performance validation remain open.
+
+These changes are on main, not a new tagged release. The next release remains focused on first-build reliability and real-platform validation.
+
+### Beyond the local editor
+
+- Optional self-hosted collaboration: authenticated project access, isolated compile workers, resource limits, abuse protection, storage quotas, backups, and concurrency/load testing. The current server must **not** be deployed publicly. Capacity (including 100 concurrent users) is unverified and is not a promise.
+- Optional local AI assistance only when useful, with user consent and offline core functionality. No mandatory AI service or paid API.
+- Keep core local editing, compilation and export free and open source. Hosted infrastructure has real costs; any future hosted offering will be designed separately and will not be required to use the local editor.
+
+Follow [open issues](https://github.com/ohi07/LaTeXuno/issues) and [pull requests](https://github.com/ohi07/LaTeXuno/pulls) for implementation status. Contributions are reviewed for scope, correctness, safety and maintainability.
 
 ## Maintainer
 
